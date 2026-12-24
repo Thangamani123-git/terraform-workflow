@@ -1,10 +1,36 @@
 name: Terraform
 on: workflow_dispatch
+
+env:
+  TF_VAR_ami_id: ${{ vars.AMI_ID }}
+  AWS_REGION: ap-south-1
+
 jobs:
-  deploy:
+  plan:
     runs-on: ubuntu-latest
-    env:
-      TF_VAR_aws_id: ${{ vars.AMI_ID }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ap-south-1
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_wrapper: false
+      - run: terraform fmt -check -recursive
+      - run: terraform init
+      - run: terraform validate
+      - run: terraform plan -out=tfplan
+      - uses: actions/upload-artifact@v6
+        with:
+          name: tfplan
+          path: tfplan
+
+  apply:
+    needs: plan
+    runs-on: ubuntu-latest
+    environment: production
     steps:
       - uses: actions/checkout@v5
       - uses: aws-actions/configure-aws-credentials@v6
@@ -16,7 +42,12 @@ jobs:
         with:
           terraform_wrapper: false
       - run: terraform init
-      - run: terraform validate
-      - run: terraform plan -out=tfplan
+      - uses: actions/download-artifact@v7
+        with:
+          name: tfplan
       - run: terraform apply tfplan
       - run: terraform output | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Infrastructure validation
+        run: |
+          aws ec2 wait instance-status-ok --instance-ids "$(terraform output -raw instance_id)"
+          curl -f --retry 20 --retry-delay 15 --retry-all-errors "$(terraform output -raw application_url)"
