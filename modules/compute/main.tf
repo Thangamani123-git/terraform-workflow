@@ -42,6 +42,26 @@ resource "aws_eip" "terra-eip" {
   instance   = aws_instance.terra-instance.id
   domain     = "vpc"
 }
+resource "aws_iam_role_policy" "terra-s3-policy" {
+  name = "terra-s3-access"
+  role = aws_iam_role.terra-iamrole.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = ["s3:ListBucket"]
+        Resource = var.bucket_arn
+      },
+      {
+        Effect = "Allow"
+        Action = ["s3:GetObject", "s3:PutObject"]
+        Resource = "${var.bucket_arn}/*"
+      }
+    ]
+  })
+}
 
 
 

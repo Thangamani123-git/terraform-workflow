@@ -13,6 +13,7 @@ module "compute" {
   ami_id        = var.ami_id
   subnet_id     = module.networking.subnet_id
   sg_id         = module.networking.sg_id
+  bucket_arn    = aws_s3_bucket.terra-s3-bucket.arn
   depends_on    = [module.networking]
 }
 resource "aws_s3_bucket" "terra-s3-bucket" {
