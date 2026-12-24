@@ -4,6 +4,20 @@ resource "aws_instance" "terra-instance" {
   vpc_security_group_ids = [var.sg_id]
   iam_instance_profile   = aws_iam_instance_profile.terra-profile.name
   subnet_id              = var.subnet_id
+  associate_public_ip_address = true
+  user_data_replace_on_change = true
+
+  user_data = replace(<<-EOF
+  #!/bin/bash
+  until (apt-get update && apt-get install -y nginx) || dnf install -y nginx; do
+    sleep 10
+  done
+  for d in /var/www/html /usr/share/nginx/html; do
+    [-d $d ] && echo '<h1>My Terraform EC2 Instance</h1><p>Deployed with GitHub Actions</p>' > $d/index.html
+  done
+  systemctl enable --now nginx
+EOF
+, "\r", "")
 }
 resource "aws_iam_role" "terra-iamrole" {
   name = "terra-iamrole"
@@ -28,3 +42,6 @@ resource "aws_eip" "terra-eip" {
   instance   = aws_instance.terra-instance.id
   domain     = "vpc"
 }
+
+
+
