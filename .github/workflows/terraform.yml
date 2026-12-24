@@ -1,5 +1,8 @@
 name: Terraform
-on: workflow_dispatch
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
 
 env:
   TF_VAR_ami_id: ${{ vars.AMI_ID }}
